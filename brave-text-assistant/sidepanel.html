@@ -11,14 +11,14 @@
     <header class="brand-header">
       <img class="brand-logo" src="assets/texto-ia-logo.svg" alt="Texto IA — GHS Studio">
       <span id="connectionState" class="state-pill disconnected" role="status" aria-live="polite">Desconectado</span>
-    </header>
+    <button type="button" id="themeSwitch" aria-label="Ativar modo escuro" title="Ativar modo escuro"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button></header>
     <nav class="tabs" aria-label="Painéis" role="tablist">
       <button id="reviewTab" class="tab active" role="tab" aria-selected="true" aria-controls="reviewView">Revisar texto</button>
       <button id="settingsToggle" class="tab" role="tab" aria-selected="false" aria-controls="settings">Configuração</button>
-    </nav>
+    <button id="usageTab" class="tab" role="tab" aria-selected="false" aria-controls="usageView">Consumo</button></nav>
     <div id="panelContent" class="panel-content">
       <div id="reviewView" role="tabpanel" aria-labelledby="reviewTab">
-        <section class="intro">
+        <section class="intro hidden">
           <h1>Revise enquanto escreve</h1>
           <p>Melhore seus textos com ajuda da IA.</p>
         </section>
@@ -29,21 +29,21 @@
         </section>
         <section class="preferences site-preference" aria-label="Revisão neste site"><label class="toggle-row" for="siteEnabled"><span><strong>Usar IA neste site</strong><small id="siteLabel">Carregando preferência…</small></span><input id="siteEnabled" type="checkbox" disabled></label></section>
         <section class="preferences" aria-label="Preferências de revisão">
-          <label class="toggle-row" for="widgetEnabled"><span><strong>Mostrar robô na página</strong><small>Acesse o assistente enquanto escreve.</small></span><input id="widgetEnabled" type="checkbox" checked></label>
-          <label class="toggle-row" for="autoEnabled"><span><strong>Revisar ao parar de digitar</strong><small>Receba sugestões ao terminar de digitar.</small></span><input id="autoEnabled" type="checkbox" checked></label>
+          <label class="toggle-row" for="widgetEnabled"><span><strong>Mostrar assistente na página</strong><small>Acesse o assistente enquanto escreve.</small></span><input id="widgetEnabled" type="checkbox" checked></label>
+          <label class="toggle-row" for="autoEnabled"><span><strong>Revisar ao parar de digitar</strong><small>Após 2,5 segundos de pausa.</small></span><input id="autoEnabled" type="checkbox" checked></label>
           <label class="toggle-row" for="autoApplyEnabled"><span><strong>Aplicar sem confirmação</strong><small>Substitua o texto sem precisar confirmar.</small></span><input id="autoApplyEnabled" type="checkbox"></label>
         </section>
         <button id="undoButton" class="secondary full hidden" type="button">↶ Desfazer sugestão</button>
-        <details class="manual-editor">
+        <details id="manual" class="manual-editor">
           <summary>Revisar um campo manualmente</summary>
           <section class="editor">
             <label for="instruction">Como melhorar o texto?</label>
             <div class="chips" role="group" aria-label="Estilo da revisão">
-              <button class="chip active" data-instruction="Torne o texto mais claro e profissional, sem mudar o significado.">Profissional</button>
-              <button class="chip" data-instruction="Reescreva o texto em linguagem mais técnica e precisa, sem inventar informações.">Técnico</button>
-              <button class="chip" data-instruction="Corrija gramática, ortografia e pontuação, preservando o estilo original.">Corrigir</button>
+              <button class="chip active" data-instruction="Use linguagem clara e profissional.">Profissional</button>
+              <button class="chip" data-instruction="Use linguagem técnica e precisa.">Técnico</button>
+              <button class="chip" data-instruction="Corrija gramática, ortografia e pontuação sem mudar o estilo.">Corrigir</button>
             </div>
-            <textarea id="instruction" maxlength="1500" rows="2" aria-label="Instrução personalizada">Torne o texto mais claro e profissional, sem mudar o significado.</textarea>
+            <textarea id="instruction" maxlength="1500" rows="2" aria-label="Instrução personalizada">Use linguagem clara e profissional.</textarea>
             <button id="readButton" class="secondary full">Ler o campo selecionado</button>
             <p class="small-note">Clique no campo do site antes de abrir esta janela. Selecione um trecho para revisar só essa parte.</p>
             <div id="sourceWrap" class="text-wrap hidden">
@@ -52,9 +52,13 @@
             </div>
             <button id="rewriteButton" class="primary full hidden">Revisar agora</button>
             <div id="suggestionWrap" class="text-wrap hidden">
-              <label for="suggestion">Sugestão — revise antes de aplicar</label>
-              <textarea id="suggestion" rows="6"></textarea>
-              <div class="actions"><button id="applyButton" class="primary">Aplicar no campo</button><button id="discardButton" class="secondary">Descartar</button></div>
+              <div class="section-heading"><h1 id="resultTitle">Sugestão</h1><button id="compare" class="text-button">⇄ Ver original</button></div>
+              <div id="resultStyles" class="chips"></div>
+              <div id="fragments"></div>
+              <div id="originalPreview" class="hidden"></div>
+              <textarea id="suggestion" aria-label="Editar sugestão" rows="4"></textarea>
+              <div class="section-heading"><small id="resultHint">Clique num trecho para revertê-lo.</small><button id="editResult" class="text-button">Editar</button></div>
+              <div class="actions"><button id="discardButton" class="secondary">Descartar</button><button id="applyButton" class="primary">✓ Aplicar</button></div>
             </div>
           </section>
         </details>
@@ -97,10 +101,16 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><path d="M12 2v10"/></svg>
           <span>Encerrar Conexão</span>
         </button>
-        <p class="privacy-note">A chave é enviada só ao provedor escolhido. Sem a opção de lembrar, ela fica na memória da sessão até trocar de IA ou encerrar o navegador. Cada provedor tem suas próprias cotas e cobranças.</p>
+        <p class="privacy-note">A chave é enviada só ao provedor escolhido. Sem a opção de lembrar, ela fica na memória da sessão até trocar de IA, recarregar ou atualizar a extensão ou encerrar o navegador. Cada provedor tem suas próprias cotas e cobranças.</p>
+      </section>
+      <section class="hidden" id="usageView" role="tabpanel" aria-labelledby="usageTab">
+        <h1>Consumo da sessão</h1>
+        <div class="chips" id="usageProviders"></div>
+        <div id="usageNumbers" aria-live="polite"></div>
+        <p>Inclui testes de conexão. O provedor pode não informar todos os tokens. Consulte a conta para conferir o valor cobrado.</p>
       </section>
     </div>
-    <footer><span id="providerLabel">Nenhum provedor</span><span>GHS Studio · v0.8.1</span></footer>
+    <footer><span id="providerLabel">Nenhum provedor</span><span>GHS Studio · v2.0.0</span></footer>
   </main>
   <script type="module" src="sidepanel.js"></script>
 </body>

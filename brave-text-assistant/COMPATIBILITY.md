@@ -1,3 +1,9 @@
+# Texto IA 2.0.0
+
+Verificação local com respostas simuladas. A interface foi renderizada em Edge com APIs da extensão simuladas. A atualização foi testada em armazenamento simulado com o esquema 2. A instalação no Brave e o uso de chaves reais ainda precisam de validação.
+
+## Histórico
+
 # Compatibilidade de navegadores — Texto IA 0.8.1
 
 Contrato do manifesto e testes locais reconferidos em 04/11/2026. A matriz de portabilidade conserva a pesquisa documental de 26/10/2026. A extensão é um pacote Manifest V3 para navegadores de computador baseados em Chromium. Não é um pacote universal para todos os navegadores.
@@ -44,12 +50,12 @@ Ative Modo do desenvolvedor, escolha Carregar sem compactação / Load unpacked 
 ## Roteiro para validar em um navegador real
 
 1. Carregar o pacote em um perfil separado, sem importar dados pessoais.
-2. Confirmar abertura do popup, abas Revisar texto e Configuração e status inicial Desconectado.
+2. Confirmar abertura do popup, abas Revisar texto, Configuração e Consumo e status inicial Desconectado.
 3. Conectar uma API com chave pessoal, autorizar o host e executar Testar Conexão.
 4. Conferir indicador e diagnóstico verdes na resposta positiva e vermelhos em uma falha.
 5. Digitar em textarea e contenteditable e verificar início após 2,5 segundos de pausa.
 6. Voltar a digitar durante uma chamada e confirmar cancelamento e descarte de respostas antigas.
-7. Aplicar ou descartar, testar ocultar/mostrar o robô e testar memória de sessão e salvamento opcional.
+7. Aplicar ou descartar, testar ocultar/mostrar o assistente e testar memória de sessão e salvamento opcional.
 
 Testes com conta real podem consumir a API e devem usar apenas conteúdo de exemplo.
 

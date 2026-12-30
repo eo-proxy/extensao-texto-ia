@@ -61,7 +61,8 @@ async function fetchJson(settings, path, { body, signal } = {}) {
   try { payload = await response.json(); }
   catch (_) { throw apiFailure(settings.info.name + ": a API retornou uma resposta inválida.", "INVALID_RESPONSE", response.status); }
   if (!response.ok) {
-    const seconds = Number(response.headers?.get("retry-after"));
+    const retry = response.headers?.get("retry-after");
+    const seconds = Number.isFinite(Number(retry)) ? Number(retry) : (Date.parse(retry) - Date.now()) / 1000;
     let retryMs = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds * 1000, 3600000) : 0;
     for (const item of payload?.error?.details || []) {
       const duration = String(item.retryDelay || "").match(/^(\d+(?:\.\d+)?)s$/);
@@ -165,7 +166,7 @@ function textFromResponse(provider, payload, legacyOpenAI = false) {
     text = messages.flatMap((item) => item.content || []).filter((part) => part.type === "output_text").filter((part) => typeof part.text === "string").map((part) => part.text).join("");
   } else if (provider === "gemini") {
     const candidate = payload.candidates?.[0];
-    if (payload.promptFeedback?.blockReason || (candidate?.finishReason && candidate.finishReason !== "STOP")) {
+    if (payload.promptFeedback?.blockReason || candidate?.finishReason !== "STOP") {
       throw new Error("O Gemini bloqueou ou não concluiu a revisão. Nenhuma alteração foi aplicada.");
     }
     text = (candidate?.content?.parts || []).filter((part) => part.thought !== true && typeof part.text === "string").map((part) => part.text).join("");
@@ -177,7 +178,7 @@ function textFromResponse(provider, payload, legacyOpenAI = false) {
   return text.trim();
 }
 
-export async function rewriteWithProvider(rawSettings, text, instruction = "", { signal, onUsage } = {}) {
+export async function rewriteWithProvider(rawSettings, text, instruction = "", { signal, onUsage, onRequest } = {}) {
   const settings = credentials(rawSettings);
   const input = validateRewriteInput(text, instruction);
   const rules = reviewInstructions(input.instruction);
@@ -201,10 +202,14 @@ export async function rewriteWithProvider(rawSettings, text, instruction = "", {
       path = "messages";
       body = { model: settings.model, system: rules, max_tokens: 4096, messages: [{ role: "user", content: text }] };
     }
+    onRequest?.();
     const payload = await fetchJson(settings, path, { body, signal });
-    const suggestion = textFromResponse(settings.provider, payload, legacy);
+    const counts = tokenUsage(settings.provider, payload, legacy);
+    if (counts) { try { onUsage?.(counts); } catch {} }
+    let suggestion;
+    try { suggestion = textFromResponse(settings.provider, payload, legacy); }
+    catch (error) { throw apiFailure(error instanceof TypeError ? "Resposta inválida da API." : error.message, "INCOMPLETE", 200); }
     if (suggestion.length > 32000) throw new Error("A revisão ultrapassou o tamanho permitido. Nenhuma alteração foi aplicada.");
-    if (typeof onUsage === "function") { try { onUsage(tokenUsage(settings.provider, payload, legacy)); } catch (_) {} }
     return suggestion;
   }, 25000, signal);
 }

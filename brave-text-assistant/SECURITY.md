@@ -1,3 +1,9 @@
+# Texto IA 2.0.0
+
+Verificação local com respostas simuladas. A interface foi renderizada em Edge com APIs da extensão simuladas. A atualização foi testada em armazenamento simulado com o esquema 2. A instalação no Brave e o uso de chaves reais ainda precisam de validação.
+
+## Histórico
+
 # Revisão de segurança — Texto IA 0.8.1
 
 Revisão do código e testes automatizados locais em 04/11/2026, orientados pela skill secure-code-guardian v1.1.0. A skill fornece um roteiro de análise e implementação; não é um scanner automático. Este documento registra os controles verificados e seus limites.
@@ -36,20 +42,20 @@ O modelo pode ignorar instruções de revisão; o prompt não é uma barreira de
 - A chave inclui somente a origem HTTP/HTTPS (protocolo, domínio e porta). Não guarda caminhos, parâmetros, títulos ou textos. Credenciais embutidas na URL e outros protocolos são recusados.
 - O serviço exige autorização antes de chamar a API e verifica novamente a revisão da escolha antes do envio e após a resposta. Desativar cancela os trabalhos daquele site. Reativar não valida uma resposta antiga.
 - A geração manual fica vinculada à aba e à origem onde o texto foi lido. Ler/aplicar pelo popup reconfirma a autorização atual, inclusive no script da página.
-- Eventos artificiais não acionam Sim/Não ou a checkbox do robô. As decisões são mantidas quando a conexão com um provedor é encerrada.
+- Eventos artificiais não acionam Sim/Não ou a checkbox do assistente. As decisões são mantidas quando a conexão com um provedor é encerrada.
 
 ## Mensagens e dados privados
 
 - Mensagens de outras extensões são recusadas. Operações de chave, provedor, diagnóstico e conexão exigem o popup da própria extensão.
 - Leitura, aplicação e Desfazer via mensagem no script da página também exigem o popup da própria extensão. Scripts de frames e origens inconsistentes são recusados pelo serviço.
-- A configuração pública revela apenas os dados necessários ao robô e a escolha do site atual; não revela chaves nem a lista dos demais sites.
+- A configuração pública revela apenas os dados necessários ao assistente e a escolha do site atual; não revela chaves nem a lista dos demais sites.
 - O armazenamento local e o da sessão são restritos a TRUSTED_CONTEXTS. Chaves são temporárias por padrão; a cópia permanente exige Lembrar chave neste dispositivo.
 - Chaves lembradas ficam no perfil sem criptografia adicional da aplicação. Quem controla o dispositivo/perfil pode acessar esses dados; a sessão temporária evita a cópia permanente.
 - Diagnósticos guardam apenas provedor, modelo, revisão, horário, duração e códigos sanitizados. Podem incluir contagens numéricas de tokens validadas, sem textos, chaves, URLs ou respostas brutas.
 
 ## Conteúdo e execução
 
-- Sugestões são inseridas como texto; não há execução de HTML retornado pela IA. O HTML do robô é um template fixo com recursos da própria extensão; rótulos de sites usam textContent.
+- Sugestões são inseridas como texto; não há execução de HTML retornado pela IA. O HTML do assistente é um template fixo com recursos da própria extensão; rótulos de sites usam textContent.
 - Campos de senha, código de acesso, cartão, somente leitura e data-texto-ia-ignore são excluídos. Conteúdo sensível em campos comuns não é reconhecido de forma infalível.
 - A aplicação automática exige uma escolha explícita, desligada por padrão. Texto/seleção alterados e campos removidos ou bloqueados impedem aplicação.
 - Desfazer mantém somente a última alteração em memória e valida campo, texto e formatação. Edições posteriores invalidam a restauração. Não grava o original em disco nem o reenvia à API.

@@ -2,6 +2,7 @@
   if (window.__braveTextAssistantInstalled) return;
   window.__braveTextAssistantInstalled = true;
   let activeElement = null, lastRange = null, undoRecord = null, undoSerial = 0, applyingText = false;
+  let fieldId = 0;
   let siteAccess = false;
   const historyListeners = new Set();
   function fieldText(element) { return element.isContentEditable ? element.innerText || element.textContent || "" : element.value; }
@@ -53,7 +54,7 @@
   }
   function track(event) {
     const target = editableTarget(event.target);
-    if (target) { if (target !== activeElement) lastRange = null; activeElement = target; notifyHistory("focus"); }
+    if (target) { if (target !== activeElement) { lastRange = null; fieldId++; } activeElement = target; notifyHistory("focus"); }
   }
   activeElement = editableTarget(document.activeElement);
   document.addEventListener("focusin", track, true);
@@ -69,7 +70,7 @@
     lastRange = rangeBelongsTo(activeElement, range) ? range.cloneRange() : null;
   }, true);
   function readText() {
-    if (!siteAccess) throw new Error("Ative Usar IA neste site no robô ou em Revisar texto.");
+    if (!siteAccess) throw new Error("Ative Usar IA neste site no botão flutuante ou em Revisar texto.");
     if (!isEditable(activeElement) || !activeElement.isConnected) activeElement = editableTarget(document.activeElement);
     if (!activeElement) throw new Error("Clique primeiro no campo de texto que deseja revisar.");
     if (activeElement.isContentEditable) {
@@ -150,9 +151,10 @@
         const config = await chrome.runtime.sendMessage({ type: "GET_WIDGET_CONFIG" });
         siteAccess = config?.ok === true && config.siteEnabled === true;
       }
-      if (message.type === "READ_ACTIVE_TEXT") return { ...readText() };
+      if (message.type === "READ_ACTIVE_TEXT") return { ...readText(), fieldId: ++fieldId };
       if (message.type === "GET_UNDO_STATE") return getUndoState();
       if (message.type === "UNDO_APPLIED_TEXT") return undoText(message.undoId);
+      if (message.snapshot?.fieldId !== undefined && message.snapshot.fieldId !== fieldId) throw new Error("O campo mudou. Leia o texto novamente.");
       return applyText(message.text, message.snapshot);
     })().then(result => sendResponse({ ...result, ok: true })).catch(error => sendResponse({ ok: false, error: error.message }));
     return true;

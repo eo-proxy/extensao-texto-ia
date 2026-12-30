@@ -1,6 +1,19 @@
-# Texto IA — GHS Studio · 0.8.1
+# Texto IA — GHS Studio · 2.0.0
 
 Assistente de revisão para navegadores Chromium de computador com OpenAI (GPT), Google Gemini e Anthropic Claude. Cada pessoa utiliza sua própria chave de API. A GHS Studio não recebe os textos em servidor próprio.
+
+## Atualização para a versão 2.0
+
+Se a extensão já está instalada, **não a remova**. Conclua as edições pendentes, extraia o ZIP e substitua os arquivos dentro da mesma pasta brave-text-assistant que contém o manifest.json. Evite criar uma segunda pasta dentro dela. No mesmo perfil, abra brave://extensions, clique em **Recarregar** na instalação existente e atualize as abas dos sites.
+
+A versão 2.0 mantém o esquema de armazenamento da 0.8.1. Permanecem os perfis lembrados, modelos salvos, escolhas por site, posição e preferências do assistente. A [memória de sessão do Chromium](https://developer.chrome.com/docs/extensions/reference/api/storage#property-session) é limpa na atualização. Chaves temporárias precisam ser informadas novamente. Contadores, sugestões e histórico de desfazer são temporários.
+
+### Novidades
+
+- Alterne entre os temas claro e escuro pelo ícone no topo. A escolha vale também para o botão flutuante.
+- Na revisão manual, clique nos trechos destacados para reverter ou aceitar mudanças. Comparar e editar usam o resultado local. Trocar o estilo pede uma nova revisão.
+- Confira o consumo informado por provedor na aba Consumo. A contagem inclui testes. Uma chamada sem dados completos fica sinalizada separadamente.
+- Após aplicar, use Desfazer junto ao botão minimizado por seis segundos ou abra o painel para restaurar a última alteração válida.
 
 ## Instalar e atualizar
 
@@ -12,7 +25,7 @@ Assistente de revisão para navegadores Chromium de computador com OpenAI (GPT),
 
 Remover a extensão apaga seu armazenamento. O ZIP não contém chaves ou dados pessoais.
 
-A janela mantém o mesmo tamanho ao alternar entre Revisar texto e Configuração. O cabeçalho, as abas e o rodapé ficam fixos; conteúdos maiores rolam apenas na área central. Ao trocar de aba, o conteúdo volta ao início.
+A janela mantém o mesmo tamanho ao alternar entre Revisar texto, Configuração e Consumo. O cabeçalho, as abas e o rodapé ficam fixos; conteúdos maiores rolam apenas na área central. Ao trocar de aba, o conteúdo volta ao início.
 
 ## Conexão
 
@@ -38,9 +51,9 @@ Marque Lembrar chave neste dispositivo e clique em Salvar. Os perfis lembrados f
 
 ## Escolher os sites
 
-Na primeira visita a um endereço de site, o robô pergunta se você quer ativar a revisão. Sim, ativar permite usar a IA; Não mantém a revisão desativada. A escolha é salva no dispositivo, inclusive ao reiniciar o navegador.
+Na primeira visita a um endereço de site, o assistente pergunta se você quer ativar a revisão. Sim, ativar permite usar a IA; Não mantém a revisão desativada. A escolha é salva no dispositivo, inclusive ao reiniciar o navegador.
 
-Para mudar a decisão, abra o robô e marque ou desmarque Usar IA neste site. A mesma opção existe em Revisar texto. O ícone continua acessível nos sites desativados. O botão global Mostrar robô na página controla a exibição geral.
+Para mudar a decisão, abra o assistente e marque ou desmarque Usar IA neste site. A mesma opção existe em Revisar texto. O ícone continua acessível nos sites desativados. O botão global Mostrar assistente na página controla a exibição geral.
 
 A decisão vale para todas as páginas do mesmo endereço base (origem: protocolo, domínio e porta), sem salvar caminhos ou parâmetros. Subdomínios, HTTP/HTTPS e portas diferentes têm decisões independentes. Limpar os dados da extensão ou removê-la apaga as escolhas; trocar de provedor ou encerrar a conexão não apaga essa lista.
 
@@ -48,7 +61,7 @@ A extensão aguarda a primeira decisão antes de ler ou enviar revisões. Depois
 
 ## Revisar texto
 
-- O robô de 40 × 40 px pode ser arrastado.
+- O assistente de 40 × 40 px pode ser arrastado.
 - Com Revisar ao parar de digitar ligado, uma chamada começa 2,5 segundos depois da última entrada, para texto não vazio de até 4.000 caracteres.
 - A sugestão chega depois da resposta do provedor; 2,5 segundos é o início da chamada, não uma garantia de resposta.
 - Apagar ou enviar o texto recolhe o painel, inclusive quando o site limpa o campo sem disparar input.
@@ -63,7 +76,7 @@ A extensão aguarda a primeira decisão antes de ler ou enviar revisões. Depois
 
 ## Desfazer uma sugestão
 
-Depois de aplicar, abra o robô flutuante ou a aba Revisar texto e clique em Desfazer sugestão para restaurar o texto anterior. Funciona também com Aplicar sem confirmação e revisões de trechos selecionados.
+Depois de aplicar, abra o assistente flutuante ou a aba Revisar texto e clique em Desfazer sugestão para restaurar o texto anterior. Funciona também com Aplicar sem confirmação e revisões de trechos selecionados.
 
 Há um nível de desfazer: uma nova aplicação substitui a anterior. Uma edição posterior, o envio/limpeza do campo, sua remoção ou bloqueio desativa a restauração para preservar o conteúdo atual. O texto anterior fica somente na memória daquela página; recarregar ou fechar a página descarta a possibilidade de desfazer. A restauração não faz outra chamada de IA.
 

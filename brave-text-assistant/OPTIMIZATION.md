@@ -1,3 +1,11 @@
+# Otimização da versão 2.0
+
+As instruções dos três estilos foram reduzidas. A regra comum preserva fatos, idioma, números e nomes. Comparar e reverter trechos funciona localmente. O cálculo de diferenças usa no máximo 350 mil células. Acima desse limite, a sugestão aparece como uma única alteração.
+
+A extensão considera Retry-After em segundos ou data HTTP, com limite de uma hora. A pausa sobrevive ao reinício do serviço na mesma sessão. Chaves recusadas suspendem novas chamadas automáticas. Os totais da sessão incluem contagens completas mesmo em respostas incompletas. Não há estimativa de custo.
+
+## Histórico
+
 # Otimização de consumo — Texto IA 0.8.1
 
 Revisão em 04/11/2026. A otimização se aplica a OpenAI (Responses e Chat Completions), Gemini Developer API e Claude Messages. Nenhuma troca automática de modelo, truncamento de texto ou redução nova de raciocínio/limite de saída foi introduzida.

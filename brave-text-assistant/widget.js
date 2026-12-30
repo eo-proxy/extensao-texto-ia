@@ -9,9 +9,9 @@
   const IDLE_MS = 2500;
 
   const INSTRUCTIONS = {
-    professional: "Torne o texto mais claro e profissional, sem mudar o significado.",
-    technical: "Reescreva o texto em linguagem mais técnica e precisa, sem inventar informações.",
-    correct: "Corrija gramática, ortografia e pontuação, preservando o estilo original."
+    professional: "Use linguagem clara e profissional.",
+    technical: "Use linguagem técnica e precisa.",
+    correct: "Corrija gramática, ortografia e pontuação sem mudar o estilo."
   };
 
   const host = document.createElement("div");
@@ -63,8 +63,31 @@
       .hide-widget { display: block; margin: 8px 0 0; padding: 3px 0; border: 0; background: transparent; color: #9cc7fb; font-size: 10px; cursor: pointer; }
       .creator { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid #2a4262; color: #a7c3e4; font-size: 10px; text-align: right; }
       [hidden] { display: none !important; }
+      :host{font-family:"Segoe UI",sans-serif}
+      .header{background:#122044}
+      .quick-undo{position:absolute;top:2px;width:106px;height:36px;border-radius:12px;color:white;background:#284ad4;font-weight:600;box-shadow:0 3px 12px #11255130}
+      :host(.expanded) .quick-undo{display:none}
+      .bubble{background:#101f41;border-radius:11px}
+      .panel{font-size:13px}
+      .body{padding:16px}
+      .primary{background:#3157ee;border:0}
+      :host(:not(.dark)) .panel,:host(:not(.dark)) .site-prompt{background:white;color:#12254b;border-color:#d8e4f7}
+      :host(:not(.dark)) .site-prompt::after{background:white}
+      :host(:not(.dark)) :is(.site-control,.secondary,select,textarea){background:#edf2fa;color:#12254b;border-color:#d8e4f7}
+      :host(:not(.dark)) :is(.site-label,.hint,.creator,.status,.hide-widget){color:#485e82}
+      :host(:not(.dark)) .status.error{color:#a12740}
+      :host(.compact) .body>:not(.suggestion-wrap):not(.status),:host(.compact) .header,:host(.compact) .status:not(.error),.suggestion-label{display:none}
+      :host(.compact) .body{padding:8px}
+      :host(.compact) .suggestion{border:0;font-size:15px;min-height:82px;padding:10px}
+      .review-bar{display:flex;align-items:center;justify-content:space-between;gap:4px;background:#101f41;border-radius:32px;padding:6px 8px;margin-top:6px;color:white}
+      .review-bar button{background:transparent;border:none;color:white;font-size:13px;padding:8px;border-radius:20px;cursor:pointer}
+      .review-bar .apply{background:#365ef4;padding:8px 14px}
+      .review-bar img{width:26px;display:block}
+      .review-bar .discard{font-size:19px;line-height:1}
+      .review-bar button:hover{background:#365080}
     </style>
-    <button class="bubble" type="button" title="Abrir Texto IA. Arraste para mover." aria-label="Abrir Texto IA"><img src="${iconUrl}" alt="Robô com lupa do Texto IA"></button>
+    <button class="quick-undo" type="button" hidden>↶ Desfazer</button>
+    <button class="bubble" type="button" title="Abrir Texto IA. Arraste para mover." aria-label="Abrir Texto IA"><img src="${iconUrl}" alt="Raposa do Texto IA"></button>
     <div class="site-prompt" hidden role="group" aria-label="Revisão neste site"><p>Quer usar a revisão de texto neste site?</p><div class="actions"><button class="site-yes primary" type="button">Sim, ativar</button><button class="site-no secondary" type="button">Não</button></div></div>
     <section class="panel" hidden aria-label="Assistente de texto">
       <div class="header"><img src="${logoUrl}" alt="Texto IA, por GHS Studio"><button class="minimize" type="button" title="Recolher" aria-label="Recolher">−</button></div>
@@ -84,7 +107,7 @@
         <div class="suggestion-wrap" hidden>
           <label class="suggestion-label" for="assistant-suggestion">Sugestão editável</label>
           <textarea id="assistant-suggestion" class="suggestion"></textarea>
-          <div class="actions"><button class="apply primary" type="button">Aplicar</button><button class="discard secondary" type="button">Descartar</button></div>
+          <div class="review-bar"><button class="options" aria-label="Preferências"><img src="${iconUrl}" alt=""></button><button class="compare">⇄ Original</button><button class="discard" title="Descartar" aria-label="Descartar">×</button><button class="apply">✓ Aplicar</button></div>
         </div>
         <div class="actions"><button class="generate secondary" type="button">Revisar agora</button></div>
         <div class="actions undo-actions" hidden><button class="undo secondary" type="button">↶ Desfazer sugestão</button></div>
@@ -101,6 +124,8 @@
   const suggestionWrap = $(".suggestion-wrap");
   const suggestionInput = $(".suggestion");
   const generateButton = $(".generate");
+  const quickUndo = $(".quick-undo");
+  let undoTimer;
   const undoActions = $(".undo-actions");
   const sitePrompt = $(".site-prompt"), siteInput = $(".site-enabled"), siteLabel = $(".site-label");
   const siteYes = $(".site-yes"), siteNo = $(".site-no");
@@ -118,6 +143,7 @@
   let bubblePosition = null, autoOpenedForSuggestion = false;
 
   function positionSitePrompt() {
+    if (!quickUndo.hidden) quickUndo.style.left = Number.parseFloat(host.style.left) >= 122 ? "-114px" : "48px";
     if (sitePrompt.hidden) return;
     const x = Number.parseFloat(host.style.left) || 8, y = Number.parseFloat(host.style.top) || 8;
     const rect = sitePrompt.getBoundingClientRect();
@@ -168,6 +194,12 @@
   function updateUndoButton() { undoActions.hidden = !editor.getUndoState().canUndo; }
   editor.onHistoryChange((action) => {
     updateUndoButton();
+    clearTimeout(undoTimer);
+    quickUndo.hidden = action !== "applied" || undoActions.hidden;
+    if (!quickUndo.hidden) {
+      positionSitePrompt();
+      undoTimer = setTimeout(() => { quickUndo.hidden = true; }, 6000);
+    }
     if (action === "undone" || (action === "applied" && !applying)) {
       clearTimeout(timer); cancelCurrent(); clearSuggestion(); rememberAppliedText(editor.getActiveElement());
       if (autoOpenedForSuggestion) collapse();
@@ -190,6 +222,7 @@
       bubblePosition = { x: Number.parseFloat(host.style.left), y: Number.parseFloat(host.style.top) };
       autoOpenedForSuggestion = forSuggestion;
     }
+    host.classList.toggle("compact", Boolean(forSuggestion && draft && autoOpenedForSuggestion));
     bubble.hidden = true; panel.hidden = false; host.classList.add("expanded");
     updateUndoButton(); updateSiteUi(); watchReviewedField();
     requestAnimationFrame(clampPosition);
@@ -202,7 +235,27 @@
     if (bubblePosition) { host.style.left = bubblePosition.x + "px"; host.style.top = bubblePosition.y + "px"; bubblePosition = null; }
     requestAnimationFrame(clampPosition);
   }
-  function clearSuggestion() { draft = null; suggestionInput.value = ""; suggestionWrap.hidden = true; }
+  let edited = "";
+  function resetComparison() {
+    suggestionInput.readOnly = false;
+    $(".compare").textContent = "⇄ Original";
+    $(".apply").disabled = false;
+    edited = "";
+  }
+  $(".compare").addEventListener("click", () => {
+    if (!draft) return;
+    if (suggestionInput.readOnly) {
+      suggestionInput.value = edited;
+      resetComparison();
+    } else {
+      edited = suggestionInput.value; suggestionInput.value = draft.text;
+      suggestionInput.readOnly = true; $(".compare").textContent = "⇄ Sugestão"; $(".apply").disabled = true;
+    }
+  });
+  $(".options").addEventListener("click", () => {
+    host.classList.remove("compact"); autoOpenedForSuggestion = false; requestAnimationFrame(clampPosition);
+  });
+  function clearSuggestion() { resetComparison(); host.classList.remove("compact"); draft = null; suggestionInput.value = ""; suggestionWrap.hidden = true; }
   function finishSuggestion(message) {
     clearSuggestion(); setStatus(message); pendingUserInput = false;
     if (autoOpenedForSuggestion) collapse();
@@ -234,6 +287,7 @@
         lastRequestedText = ""; blockedUntil = 0;
       }
       lastConfiguration = signature;
+      host.classList.toggle("dark", config.theme === "dark");
       configured = config.configured;
       siteEnabled = config.siteEnabled === true; siteDecided = config.siteDecided === true;
       editor.setSiteAccess(siteEnabled); siteLabel.textContent = config.siteLabel || "Este site";
@@ -309,7 +363,10 @@
     try {
       const response = await Promise.race([
         chrome.runtime.sendMessage({ type: "AI_REWRITE", forceRefresh: manual, requestId: request.id, text: current.text, instruction: INSTRUCTIONS[instructionSelect.value] }),
-        new Promise((_, reject) => { request.timeout = setTimeout(() => reject(new Error("A revisão demorou demais. Tente novamente ou escolha um modelo rápido.")), 30000); })
+        new Promise((_, reject) => { request.timeout = setTimeout(() => {
+          chrome.runtime.sendMessage({ type: "CANCEL_REWRITE", requestId: request.id }).catch(() => {});
+          reject(new Error("A revisão demorou demais. Tente novamente ou escolha um modelo rápido."));
+        }, 30000); })
       ]);
       if (currentRequest !== request) return;
       if (!response?.ok) {
@@ -334,6 +391,7 @@
       setStatus("Sugestão pronta. Revise e escolha Aplicar ou Descartar.");
     } catch (error) {
       if (currentRequest !== request) return;
+
       lastRequestedElement = current.element; lastRequestedText = current.text;
       setStatus(error.message || "Não consegui revisar agora.", true);
       expand(true);
@@ -444,16 +502,18 @@
   siteYes.addEventListener("click", event => { if (event.isTrusted) return saveSiteChoice(true); });
   siteNo.addEventListener("click", event => { if (event.isTrusted) return saveSiteChoice(false); });
   siteInput.addEventListener("change", event => { if (event.isTrusted) return saveSiteChoice(siteInput.checked); });
-  $(".undo").addEventListener("click", () => {
+  function undoLast() {
     applying = true;
     try { editor.undoText(editor.getUndoState().undoId); }
     catch (error) { setStatus(error.message, true); updateUndoButton(); }
     finally { applying = false; }
-  });
+  }
+  $(".undo").addEventListener("click", undoLast);
+  quickUndo.addEventListener("click", undoLast);
   generateButton.addEventListener("click", () => generateSuggestion(true));
   $(".discard").addEventListener("click", () => finishSuggestion("Sugestão descartada."));
   $(".apply").addEventListener("click", () => {
-    if (!draft || !siteEnabled) return;
+    if (!draft || !siteEnabled || suggestionInput.readOnly) return;
     try {
       applying = true; editor.applyText(suggestionInput.value, draft.snapshot, draft.element, draft.range);
       rememberAppliedText(draft.element); finishSuggestion("Sugestão aplicada.");

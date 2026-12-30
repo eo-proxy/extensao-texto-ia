@@ -1,6 +1,7 @@
 import { connectionPresentation } from "./connection-presentation.mjs";
 import { PROVIDERS, getProvider, normalizeModel, validateKey } from "./providers.mjs";
 
+import { changes } from "./changes.mjs";
 const $ = (id) => document.getElementById(id);
 let snapshot = null, sourceText = "", sourceTabId = null, sourceOrigin = null;
 let undoTabId = null, undoId = null, undoRefresh = 0, rewriteSerial = 0;
@@ -16,6 +17,7 @@ async function send(message) {
   return response;
 }
 function showView(settings) {
+  $("usageView").classList.add("hidden"); $("usageTab").classList.remove("active"); $("usageTab").setAttribute("aria-selected", "false");
   $("settings").classList.toggle("hidden", !settings);
   $("reviewView").classList.toggle("hidden", settings);
   $("settingsToggle").setAttribute("aria-selected", String(settings));
@@ -90,7 +92,7 @@ async function renderProvider() {
   $("providerNote").textContent = info.note;
   $("getKeyLink").href = info.keyUrl; $("getKeyLink").textContent = info.keyLink;
   $("providerDocsLink").href = info.docsUrl;
-  $("apiKeyLabel").textContent = info.keyLabel; $("apiKey").placeholder = info.keyPlaceholder;
+  $("apiKeyLabel").textContent = "2 · " + info.keyLabel; $("apiKey").placeholder = info.keyPlaceholder;
   $("apiKey").value = profile.apiKey || ""; $("apiKey").type = "password";
   $("showKey").textContent = "Mostrar"; $("showKey").setAttribute("aria-pressed", "false");
   $("model").placeholder = info.modelPlaceholder; $("model").value = profile.model || "";
@@ -105,6 +107,7 @@ async function renderProvider() {
 }
 async function loadSettings(initial = false) {
   const stored = await send({ type: "GET_SETTINGS" });
+  paintTheme(stored.theme === "dark");
   profiles = stored.profiles || {}; diagnostics = stored.diagnostics || {};
   selectedProvider = Object.hasOwn(PROVIDERS, stored.provider) ? stored.provider : "openai";
   $("widgetEnabled").checked = stored.widgetEnabled;
@@ -117,12 +120,14 @@ async function useCurrent() {
   const values = currentValues();
   values.apiKey = validateKey(values.apiKey);
   values.model = normalizeModel(selectedProvider, values.model);
+  invalidate();
   const result = await send({ type: "SAVE_PROVIDER_SETTINGS", provider: selectedProvider, ...values });
   profiles[selectedProvider] = result.profile || { ...values };
   $("model").value = values.model;
   await refreshSummary();
 }
 $("provider").addEventListener("change", async () => {
+  invalidate();
   const target = $("provider").value;
   $("apiKey").value = ""; $("model").value = ""; modelCatalog = [];
   setBusy(true); setSettingsStatus("");
@@ -211,6 +216,7 @@ $("testProvider").addEventListener("click", async () => {
 $("forgetKey").addEventListener("click", async () => {
   setBusy(true);
   try {
+    invalidate(true);
     await send({ type: "REMOVE_PROVIDER_KEY", provider: selectedProvider });
     delete profiles[selectedProvider]; await renderProvider();
     setSettingsStatus("Chave e conexão deste provedor removidas.");
@@ -257,7 +263,7 @@ $("siteEnabled").addEventListener("change", async () => {
   try {
     if (!previous) throw new Error("Abra uma página comum para escolher a revisão por site.");
     siteContext = await send({ type: "SET_SITE_PREFERENCE", enabled, tabId: previous.tabId });
-    if (!enabled) { rewriteSerial += 1; snapshot = null; sourceText = ""; sourceTabId = null; sourceOrigin = null; $("sourceText").textContent = ""; $("sourceWrap").classList.add("hidden"); $("suggestionWrap").classList.add("hidden"); $("rewriteButton").classList.add("hidden"); }
+    if (!enabled) { invalidate(); rewriteSerial += 1; snapshot = null; sourceText = ""; sourceTabId = null; sourceOrigin = null; $("sourceText").textContent = ""; $("sourceWrap").classList.add("hidden"); $("suggestionWrap").classList.add("hidden"); $("rewriteButton").classList.add("hidden"); }
     setStatus(enabled ? "Revisão ativada neste site." : "Revisão desativada neste site. Sua escolha foi salva.");
   } catch (error) { setStatus(error.message, true); }
   finally { await refreshSiteContext(); }
@@ -275,6 +281,7 @@ async function refreshUndoState() {
   }
 }
 $("undoButton").addEventListener("click", async () => {
+  invalidate();
   const button = $("undoButton"); button.disabled = true;
   try {
     await sendToActiveTab({ type: "UNDO_APPLIED_TEXT", undoId });
@@ -287,10 +294,13 @@ $("undoButton").addEventListener("click", async () => {
 });
 
 $("readButton").addEventListener("click", async () => {
+  invalidate(true);
+  const reading = rewriteSerial;
   try {
     const response = await sendToActiveTab({ type: "READ_ACTIVE_TEXT" });
+    if (reading !== rewriteSerial) return;
     sourceTabId = response.tabId; sourceOrigin = response.siteOrigin;
-    snapshot = { selectedOnly: response.selectedOnly, start: response.start, end: response.end, originalText: response.text || "" };
+    snapshot = { fieldId: response.fieldId, selectedOnly: response.selectedOnly, start: response.start, end: response.end, originalText: response.text || "" };
     sourceText = response.text || "";
     if (!sourceText.trim()) return setStatus("O campo está vazio. Digite ou selecione um trecho primeiro.", true);
     $("sourceText").textContent = sourceText;
@@ -298,49 +308,54 @@ $("readButton").addEventListener("click", async () => {
     $("rewriteButton").classList.remove("hidden");
     $("suggestionWrap").classList.add("hidden");
     setStatus(response.selectedOnly ? "Trecho selecionado carregado." : "Texto do campo carregado.");
-  } catch (error) { setStatus(error.message, true); }
+  } catch (error) { if (reading === rewriteSerial) setStatus(error.message, true); }
 });
 
 $("rewriteButton").addEventListener("click", async () => {
   const provider = selectedProvider;
   const apiKey = profiles[provider]?.apiKey;
   if (!apiKey) { openSettings(); return setSettingsStatus("Configure seu provedor antes de gerar a sugestão.", true); }
+  invalidate();
   const rewrite = ++rewriteSerial;
+  pendingId = crypto.randomUUID();
   const button = $("rewriteButton");
   button.disabled = true;
   button.textContent = "Gerando…";
   setStatus(`Enviando texto para ${getProvider(provider).name}…`);
   try {
     const response = await chrome.runtime.sendMessage({
-      type: "AI_REWRITE", forceRefresh: true, tabId: sourceTabId, siteOrigin: sourceOrigin,
+      type: "AI_REWRITE", requestId: pendingId, forceRefresh: true, tabId: sourceTabId, siteOrigin: sourceOrigin,
       instruction: $("instruction").value.trim(),
       text: sourceText
     });
     if (rewrite !== rewriteSerial) return;
     if (!response?.ok) throw new Error(response?.error || "Falha ao gerar a sugestão.");
-    $("suggestion").value = response.suggestion;
+    showResult(response.suggestion);
     $("suggestionWrap").classList.remove("hidden");
-    setStatus("Sugestão pronta. Edite se quiser e aplique quando estiver satisfeito.");
+    setStatus("");
   } catch (error) { if (rewrite === rewriteSerial) setStatus(error.message, true); }
-  finally { button.disabled = false; button.textContent = "Gerar sugestão"; }
+  finally { if (rewrite === rewriteSerial) { pendingId = null; button.disabled = false; button.textContent = "Revisar agora"; } }
 });
 
 $("applyButton").addEventListener("click", async () => {
   try {
     await sendToActiveTab({ type: "APPLY_TEXT", text: $("suggestion").value, snapshot });
     $("suggestionWrap").classList.add("hidden");
+    invalidate(true);
     setStatus("Texto aplicado. Use Desfazer sugestão se quiser restaurar o anterior.");
     await refreshUndoState();
   } catch (error) { setStatus(error.message, true); }
 });
 
 $("discardButton").addEventListener("click", () => {
+  invalidate();
   $("suggestion").value = "";
   $("suggestionWrap").classList.add("hidden");
   setStatus("Sugestão descartada; o campo original não foi alterado.");
 });
 
 $("clearButton").addEventListener("click", () => {
+  invalidate(true);
   snapshot = null; sourceText = ""; sourceTabId = null; sourceOrigin = null;
   $("sourceText").textContent = "";
   $("sourceWrap").classList.add("hidden");
@@ -350,9 +365,134 @@ $("clearButton").addEventListener("click", () => {
 });
 
 document.querySelectorAll(".chip").forEach((chip) => chip.addEventListener("click", () => {
-  document.querySelectorAll(".chip").forEach((item) => item.classList.remove("active"));
+  invalidate();
+  document.querySelectorAll(".editor > .chips .chip").forEach((item) => item.classList.remove("active"));
   chip.classList.add("active");
   $("instruction").value = chip.dataset.instruction;
 }));
+
+let pendingId = null, comparing = false, editing = false, dark = false;
+function invalidate(clear = false) {
+  rewriteSerial++;
+  if (pendingId) setStatus("");
+  if (pendingId) chrome.runtime.sendMessage({ type: "CANCEL_REWRITE", requestId: pendingId }).catch(() => {});
+  pendingId = null;
+  $("rewriteButton").disabled = false;
+  $("rewriteButton").textContent = "Revisar agora";
+  $("reviewView").classList.remove("result");
+  $("suggestionWrap").classList.add("hidden");
+  $("suggestion").value = "";
+  $("fragments").replaceChildren();
+  $("originalPreview").textContent = "";
+  if (clear) {
+    sourceTabId = sourceOrigin = snapshot = null;
+    sourceText = $("sourceText").textContent = "";
+    $("sourceWrap").classList.add("hidden");
+    $("rewriteButton").classList.add("hidden");
+  }
+}
+function displayResult() {
+  $("originalPreview").classList.toggle("hidden", !comparing);
+  $("suggestion").classList.toggle("hidden", comparing || !editing);
+  $("fragments").classList.toggle("hidden", comparing || editing);
+  $("editResult").hidden = comparing || editing;
+  $("applyButton").disabled = comparing;
+  $("compare").textContent = comparing ? "⇄ Ver sugestão" : "⇄ Ver original";
+  $("resultTitle").textContent = comparing ? "Original" : "Sugestão";
+  $("resultHint").textContent = comparing ? "Seu texto continua no campo." : editing ? "Edite antes de aplicar." : "Clique em um trecho para revertê-lo.";
+}
+function showResult(text) {
+  comparing = false;
+  editing = text === sourceText;
+  $("suggestion").value = text;
+  $("originalPreview").textContent = sourceText;
+  $("fragments").replaceChildren();
+  const parts = changes(sourceText, text);
+  for (const part of parts) {
+    if (part.same) { $("fragments").append(part.original); continue; }
+    const toggle = document.createElement("button");
+    function refresh() {
+      const value = part.reverted ? part.original : part.revised;
+      toggle.textContent = value.trim() ? value : value ? "␣" : "∅";
+      toggle.title = (part.reverted ? "Usar sugestão — " : "Restaurar — ") + ((part.reverted ? part.revised : part.original) || "remover");
+      toggle.setAttribute("aria-pressed", String(!part.reverted));
+    }
+    refresh();
+    toggle.addEventListener("click", () => {
+      part.reverted = !part.reverted;
+      refresh();
+      $("suggestion").value = parts.map(item => item.reverted ? item.original : item.revised).join("");
+    });
+    $("fragments").append(toggle);
+  }
+  $("resultStyles").replaceChildren();
+  for (const chip of document.querySelectorAll(".editor > .chips .chip")) {
+    const choice = document.createElement("button");
+    choice.textContent = chip.textContent;
+    choice.className = "chip";
+    choice.title = "Gerar nova revisão com este estilo";
+    choice.disabled = chip.dataset.instruction === $("instruction").value;
+    choice.addEventListener("click", () => { chip.click(); $("rewriteButton").click(); });
+    $("resultStyles").append(choice);
+  }
+  $("reviewView").classList.add("result");
+  $("manual").open = true;
+  $("panelContent").scrollTop = 0;
+  displayResult();
+}
+$("compare").addEventListener("click", () => { comparing = !comparing; displayResult(); });
+$("editResult").addEventListener("click", () => { editing = true; displayResult(); $("suggestion").focus(); });
+$("instruction").addEventListener("input", () => { invalidate(); setStatus(""); });
+window.addEventListener?.("pagehide", () => invalidate(true));
+function paintTheme(value) {
+  dark = value;
+  document.documentElement?.classList.toggle("dark", dark);
+  $("themeSwitch").title = dark ? "Ativar modo claro" : "Ativar modo escuro";
+  $("themeSwitch").setAttribute("aria-label", $("themeSwitch").title);
+}
+$("themeSwitch").addEventListener("click", async () => {
+  paintTheme(!dark);
+  try { await send({ type: "SET_THEME", theme: dark ? "dark" : "light" }); }
+  catch { paintTheme(!dark); }
+});
+let usageProvider;
+async function showUsage(provider) {
+  usageProvider = provider;
+  $("usageProviders").replaceChildren();
+  for (const [id, title] of Object.entries({openai:"OpenAI", gemini:"Gemini", claude:"Claude"})) {
+    const b = document.createElement("button");
+    b.className = "chip" + (id === provider ? " active" : "");
+    b.textContent = title;
+    b.addEventListener("click", () => showUsage(id));
+    $("usageProviders").append(b);
+  }
+  const box = $("usageNumbers");
+  try {
+    const { totals } = await send({ type: "GET_USAGE" });
+    if (usageProvider !== provider) return;
+    const item = totals?.[provider];
+    if (!item) { box.textContent = "Nenhuma chamada nesta sessão."; return; }
+    box.replaceChildren();
+    const reported = item.reviews + item.tests > item.missing;
+    const rows = [["Tokens informados", reported ? item.total : "—"], ["Entrada", reported ? item.input : "—"], ["Saída", reported ? item.output : "—"], ["Revisões solicitadas", item.reviews], ["Sugestões reutilizadas", item.reused], ["Testes de conexão", item.tests]];
+    if (item.missing) rows.push(["Chamadas sem contagem completa", item.missing]);
+    for (const [label, value] of rows) {
+      const row = document.createElement("div"), count = document.createElement("b");
+      row.className = "section-heading";
+      count.textContent = value.toLocaleString("pt-BR");
+      row.append(label, count); box.append(row);
+    }
+  } catch { box.textContent = "Não foi possível ler o consumo."; }
+}
+$("usageTab").addEventListener("click", () => {
+  for (const id of ["reviewTab", "settingsToggle", "usageTab"]) {
+    $(id).classList.toggle("active", id === "usageTab");
+    $(id).setAttribute("aria-selected", String(id === "usageTab"));
+  }
+  $("reviewView").classList.add("hidden"); $("settings").classList.add("hidden");
+  $("usageView").classList.remove("hidden"); $("panelContent").scrollTop = 0;
+  return showUsage(selectedProvider);
+});
+
 
 loadSettings(true).then(async () => { await refreshSiteContext(); await refreshUndoState(); }).catch((error) => setSettingsStatus(error.message || "Não consegui carregar a configuração.", true));

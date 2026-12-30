@@ -132,3 +132,41 @@ test("Falha ao gravar diagnóstico não perde revisão paga nem exige novo pedid
     assert.equal((await request()).source, "api"); assert.equal((await request()).source, "memory"); assert.equal(calls, 1);
   } finally { env.chrome.storage.session.set = original; }
 });
+
+
+test("Pausa HTTP-date sobrevive à reinicialização do worker", async () => {
+  await configure("openai", { model: "gpt-date" });
+  let calls = 0;
+  const date = new Date(Date.now()+75000).toUTCString();
+  globalThis.fetch = async () => { calls++; return { ok:false, status:429, headers:{ get:()=>date }, json:async()=>({}) }; };
+  assert.equal((await request()).code, "RATE_LIMIT");
+  assert.ok(env.sessionState.diagnostics.openai.until > Date.now()+60000);
+  await import("../brave-text-assistant/service-worker.js?restart");
+  assert.equal((await request({text:"Outra mensagem"})).code, "RATE_LIMIT");
+  assert.equal(calls,1);
+});
+test("Chave recusada pausa automação até teste válido", async () => {
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return {ok:false,status:401,json:async()=>({})}; };
+  assert.equal((await request()).code,"AUTH");
+  assert.equal((await request()).code,"AUTH");
+  assert.equal(calls,1);
+  globalThis.fetch = async () => response("openai");
+  assert.equal((await send({type:"TEST_PROVIDER",provider:"openai"},page)).tested,true);
+  assert.equal((await request()).source,"api");
+});
+test("Gemini sem motivo de término não aplica texto mas registra consumo", async () => {
+  await configure("gemini");
+  const data = payload("gemini");
+  delete data.candidates[0].finishReason;
+  globalThis.fetch = async () => ({ok:true,json:async()=>data});
+  const before = env.sessionState.totals?.gemini?.total || 0;
+  const result = await request();
+  assert.equal(result.code,"INCOMPLETE");
+  assert.equal(result.suggestion,undefined);
+  assert.equal((await send({type:"GET_USAGE"},page)).totals.gemini.total,before+150);
+  assert.equal((await send({type:"GET_USAGE"})).ok,false);
+  assert.equal((await send({type:"SET_THEME",theme:"dark"})).ok,false);
+  assert.equal((await send({type:"SET_THEME",theme:"dark"},page)).ok,true);
+  assert.equal(env.state.theme,"dark");
+});

@@ -73,3 +73,14 @@ test("Provedor inválido e URL no modelo são rejeitados", async () => {
   assert.throws(() => saveProviderSettings({ provider: "gemini", apiKey: "test-key", model: "https://evil.local/" }));
 });
 
+
+
+test("Atualização do esquema 2 preserva perfis, configurações e escolhas por site", async () => {
+  const providerProfiles = Object.fromEntries(["openai","gemini","claude"].map(provider=>[provider,{provider,apiKey:"fixture-"+provider,model:provider+"-example",revision:"previous",rememberCredentials:true}]));
+  const prior = { storageSchema:2,provider:"gemini",providerProfiles,autoEnabled:false,autoApplyEnabled:true,widgetEnabled:true,widgetInstruction:"technical",widgetPosition:{x:10,y:80},"sitePreference:https://example.com":{enabled:false,revision:"old"} };
+  env = mockChrome(prior);
+  globalThis.chrome = env.chrome;
+  await initializeStorage();
+  for(const key of Object.keys(providerProfiles)) assert.equal((await getSettings(key)).apiKey,providerProfiles[key].apiKey);
+  assert.deepEqual(env.state,prior);
+});

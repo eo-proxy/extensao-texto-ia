@@ -1,32 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="340" height="96" viewBox="0 0 340 96" role="img" aria-labelledby="title desc">
-  <title id="title">Texto IA</title>
-  <desc id="desc">Robô azul segurando uma lupa, com o nome Texto IA e a assinatura GHS Studio.</desc>
-  <defs>
-    <linearGradient id="background" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#172943"/>
-      <stop offset="1" stop-color="#091525"/>
-    </linearGradient>
-    <linearGradient id="metal" x1="0" x2="0" y1="0" y2="1">
-      <stop offset="0" stop-color="#72BAFF"/>
-      <stop offset="1" stop-color="#3181F1"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="338" height="94" rx="20" fill="url(#background)" stroke="#315074" stroke-width="2"/>
-  <path d="M43 13v10" stroke="#72BAFF" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="43" cy="11" r="4" fill="#89CAFF"/>
-  <rect x="10" y="44" width="9" height="20" rx="4" fill="#387EC7"/>
-  <rect x="68" y="44" width="9" height="20" rx="4" fill="#387EC7"/>
-  <rect x="16" y="23" width="57" height="53" rx="15" fill="#173558" stroke="url(#metal)" stroke-width="3"/>
-  <rect x="24" y="32" width="41" height="29" rx="10" fill="#0B1B30"/>
-  <circle cx="36" cy="45" r="4.2" fill="#A9DCFF"/>
-  <circle cx="54" cy="45" r="4.2" fill="#A9DCFF"/>
-  <path d="M37 55q8 5 16 0" fill="none" stroke="#6AAFFF" stroke-width="2.5" stroke-linecap="round"/>
-  <path d="M32 76v8m26-8v8" stroke="#438DD9" stroke-width="5" stroke-linecap="round"/>
-  <path d="M64 68 77 79" fill="none" stroke="#4B95E8" stroke-width="6" stroke-linecap="round"/>
-  <circle cx="78" cy="79" r="5" fill="#8ACBFF"/>
-  <path d="M79 78 87 70" fill="none" stroke="#A8D9FF" stroke-width="7" stroke-linecap="round"/>
-  <circle cx="102" cy="51" r="20" fill="#245686" stroke="#9AD3FF" stroke-width="6"/>
-  <text x="102" y="60" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="800" fill="#F7FBFF">A</text>
-  <text x="138" y="48" font-family="Arial, Helvetica, sans-serif" font-size="29" font-weight="700" letter-spacing="-0.7" fill="#F3F8FF">Texto <tspan fill="#72B8FF">IA</tspan></text>
-  <text x="140" y="67" font-family="Arial, Helvetica, sans-serif" font-size="10.5" font-weight="700" letter-spacing="3.2" fill="#A4BDDB">GHS STUDIO</text>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 100" aria-label="Texto IA"><svg width="96" height="96" y="2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Texto IA — raposa e pena">
+<path fill="#3354ff" d="M3 5 35 22H65L97 5 88 50 97 60 68 76 50 98 32 76 3 60 12 50Z"/>
+<path fill="#80cfff" d="M3 5 36 22 12 50ZM97 5 64 22 88 50Z"/>
+<path fill="#1533c6" d="M3 60 12 50 36 22 28 53 50 98 32 76ZM97 60 88 50 64 22 72 53 50 98 68 76Z"/>
+<path fill="#f5fcff" d="M15 37 41 44 50 67 59 44 85 37 73 61 61 71 50 92 39 71 27 61Z"/>
+<path fill="#081638" d="M23 45 38 50 41 58 30 54ZM77 45 62 50 59 58 70 54Z"/>
+<path fill="#071433" d="M43 68H57L52 75V88L50 92 48 88V75Z"/>
+</svg><g fill="#f4f7ff" fill-rule="evenodd" transform="translate(110 23)"><path d="M0 0H47V11H30V54H17V11H0Z M76 38H47Q49 46 59 46Q66 46 71 42L76 49Q70 55 58 55C28 55 28 13 56 13Q78 13 76 38ZM47 30H65C65 19 48 19 47 30Z M78 14H92L99 25L106 14H120L106 33L121 54H107L99 42L91 54H77L92 33Z M126 4H138V14H149V24H138V39Q138 46 148 43L150 53Q126 60 126 40V24H120V14H126Z M173 13A21 21 0 1 1 172.99 13ZM173 24A9 10 0 1 0 173.01 24Z"/><path fill="#86ceff" d="M198 0H204V20H198ZM206 20L213 0H220L227 20H221L220 16H213L212 20ZM214 12H219L216.5 5Z"/></g></svg>

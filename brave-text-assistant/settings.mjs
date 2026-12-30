@@ -40,7 +40,7 @@ export async function getSettings(provider) {
   return { provider: selected, ...(profile || {}), rememberCredentials: profile?.rememberCredentials === true };
 }
 export async function getSettingsForPage() {
-  const local = await chrome.storage.local.get(["provider", "providerProfiles", "widgetEnabled", "autoEnabled", "autoApplyEnabled"]);
+  const local = await chrome.storage.local.get(["provider", "providerProfiles", "widgetEnabled", "autoEnabled", "autoApplyEnabled", "theme"]);
   const active = await getSettings();
   const profiles = { ...(local.providerProfiles || {}) };
   if (active.apiKey) profiles[active.provider] = active;
@@ -48,7 +48,7 @@ export async function getSettingsForPage() {
   return {
     provider: active.provider, profiles, widgetEnabled: local.widgetEnabled !== false,
     autoEnabled: local.autoEnabled !== false, autoApplyEnabled: local.autoApplyEnabled === true,
-    diagnostics
+    diagnostics, theme: local.theme === "dark" ? "dark" : "light"
   };
 }
 export function selectProvider(provider) {

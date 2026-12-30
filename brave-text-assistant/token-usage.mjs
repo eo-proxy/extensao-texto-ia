@@ -22,6 +22,7 @@ export function tokenUsage(provider, payload, legacyOpenAI = false) {
     if (usage.totalTokenCount === undefined) total = sum(input, output);
   } else return null;
   if (input === null || output === null || total === null) return null;
-  if (total < input + output || (cached !== null && written !== null && cached + written > input) || (cached !== null && cached > input) || (written !== null && written > input) || (reasoning !== null && reasoning > output)) return null;
+  if (provider === "gemini" && usage.candidatesTokenCount !== undefined && (count(usage.candidatesTokenCount) === null || usage.candidatesTokenCount + (reasoning ?? 0) > output)) return null;
+  if (total !== input + output || (cached !== null && written !== null && cached + written > input) || (cached !== null && cached > input) || (written !== null && written > input) || (reasoning !== null && reasoning > output)) return null;
   return { inputTokens: input, outputTokens: output, totalTokens: total, cachedInputTokens: cached, cacheWriteTokens: written, reasoningTokens: reasoning };
 }

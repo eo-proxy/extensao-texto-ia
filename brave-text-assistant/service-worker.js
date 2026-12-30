@@ -5,10 +5,10 @@ import { initializeStorage, getSettings, getSettingsForPage, selectProvider, sav
 import { listProviderModels, rewriteWithProvider, apiFailure, validateRewriteInput, reviewInstructions } from "./provider-api.mjs";
 
 const ready = initializeStorage().then(() => true, () => false);
-const PRIVILEGED = new Set(["GET_SITE_CONTEXT", "GET_SETTINGS", "SELECT_PROVIDER", "SAVE_PROVIDER_SETTINGS", "DISABLE_REMEMBERING", "REMOVE_PROVIDER_KEY", "LIST_PROVIDER_MODELS", "TEST_PROVIDER"]);
+const PRIVILEGED = new Set(["GET_USAGE", "SET_THEME", "GET_SITE_CONTEXT", "GET_SETTINGS", "SELECT_PROVIDER", "SAVE_PROVIDER_SETTINGS", "DISABLE_REMEMBERING", "REMOVE_PROVIDER_KEY", "LIST_PROVIDER_MODELS", "TEST_PROVIDER"]);
 const jobs = new Map();
 const revisionCache = new RevisionCache();
-const blockedUntil = new Map();
+
 
 function trustedPage(sender) {
   return sender.id === chrome.runtime.id && sender.url?.split(/[?#]/)[0] === chrome.runtime.getURL("sidepanel.html");
@@ -30,7 +30,7 @@ async function currentSite(sender, expectedTab) {
 }
 async function requireSiteEnabled(origin, revision) {
   const preference = await getSitePreference(origin);
-  if (!preference.siteEnabled) throw apiFailure("Ative Usar IA neste site no robô ou em Revisar texto.", "SITE_BLOCKED");
+  if (!preference.siteEnabled) throw apiFailure("Ative Usar IA neste site no botão flutuante ou em Revisar texto.", "SITE_BLOCKED");
   if (revision !== undefined && preference.siteRevision !== revision) throw apiFailure("A escolha para este site mudou. Gere outra sugestão.", "CANCELLED");
   return preference;
 }
@@ -48,13 +48,39 @@ function publicError(error) {
     retryAfterMs: Number.isFinite(error?.retryAfterMs) ? error.retryAfterMs : 0
   };
 }
+let writes = Promise.resolve();
+function record(settings, kind, usage, outcome, startedAt) {
+  // Uma fila por serviço evita perder incrementos de abas simultâneas.
+  writes = writes.then(async () => {
+    const { totals = {} } = await chrome.storage.session.get("totals");
+    const item = totals[settings.provider] ??= { reviews: 0, tests: 0, reused: 0, missing: 0, input: 0, output: 0, total: 0 };
+    if (kind) {
+      item[kind]++;
+      if (usage) {
+        item.input += usage.inputTokens;
+        item.output += usage.outputTokens;
+        item.total += usage.totalTokens;
+      } else if (kind !== "reused") item.missing++;
+      await chrome.storage.session.set({ totals });
+    }
+    if (outcome) await diagnose(settings, startedAt, { ...outcome, usage });
+  }).catch(() => {});
+  return writes;
+}
 async function diagnose(settings, startedAt, outcome) {
   const { diagnostics = {} } = await chrome.storage.session.get("diagnostics");
   // Não grave prompts, respostas, chaves, URL visitada ou mensagens brutas da API.
+  const previous = diagnostics[settings.provider];
+  const same = previous?.revision === settings.revision;
+  if (same && previous.until > Date.now() && previous.until >= Date.now() + (outcome.retryAfterMs || 0)) return;
+  if (same && previous.code === "AUTH" && previous.at > startedAt) return;
+  const verified = same && (previous.code === "OK" || previous.verified);
   diagnostics[settings.provider] = {
+    ...(verified && ["QUOTA", "RATE_LIMIT", "INCOMPLETE"].includes(outcome.code) ? { verified: true } : {}),
     provider: settings.provider, model: settings.model || "", revision: settings.revision || "", at: Date.now(),
     durationMs: Math.max(0, Date.now() - startedAt),
-    code: outcome.code || "OK", httpStatus: outcome.httpStatus || 200,
+    code: outcome.code || "OK", httpStatus: outcome.httpStatus ?? 0,
+    ...(outcome.retryAfterMs > 0 ? { until: Date.now() + outcome.retryAfterMs } : {}),
     ...(outcome.usage ? { usage: outcome.usage } : {})
   };
   await chrome.storage.session.set({ diagnostics });
@@ -86,28 +112,37 @@ function generate(message, sender, test = false) {
   return job.promise;
 }
 async function runGeneration(job, message, sender) {
-  let settings, site, preference;
+  let settings, site, preference, usage = null, sent = false, guarded = false;
+  const kind = job.test ? "tests" : "reviews";
   const startedAt = Date.now();
   try {
     site = job.test ? null : await currentSite(sender, message.tabId);
     if (site && (site.origin !== job.siteOrigin || site.tabId !== job.tabId)) throw apiFailure("A página mudou. Leia o campo novamente antes de revisar.", "SITE_BLOCKED");
     preference = site ? await requireSiteEnabled(site.origin) : null;
     settings = await getSettings(job.test ? message.provider : undefined);
-    await requirePermission(settings.provider);
-    await assertCurrent(job, settings, site, preference?.siteRevision);
+    const [, { diagnostics = {} }] = await Promise.all([requirePermission(settings.provider), chrome.storage.session.get("diagnostics")]);
+    const last = diagnostics[settings.provider];
+    const block = last?.revision === settings.revision ? last : null;
+    if (!job.forceRefresh && block?.code === "AUTH") {
+      guarded = true;
+      throw apiFailure("Chave recusada. Atualize a chave ou teste a conexão.", "AUTH");
+    }
     const scope = site ? JSON.stringify([site.tabId, sender.frameId ?? 0, site.origin]) : null;
     const fingerprint = site ? await revisionFingerprint([settings.provider, settings.model, settings.revision, settings.geminiSpeed, preference.siteRevision, reviewInstructions(job.instruction), job.text]) : null;
     await assertCurrent(job, settings, site, preference?.siteRevision);
     if (site && !job.forceRefresh) {
       const cached = revisionCache.get(scope, fingerprint);
-      if (cached !== null) return { suggestion: cached, durationMs: Date.now() - startedAt, source: "memory", usage: null, apiRequest: false };
+      if (cached !== null) {
+        await record(settings, "reused");
+        await assertCurrent(job, settings, site, preference.siteRevision);
+        return { suggestion: cached, durationMs: Date.now() - startedAt, source: "memory", usage: null, apiRequest: false };
     }
-    const block = blockedUntil.get(settings.revision);
-    if (block?.until > Date.now()) throw apiFailure("A API pediu uma pausa. Aguarde " + Math.ceil((block.until - Date.now()) / 1000) + " s antes de tentar novamente.", block.code, block.status, block.until - Date.now());
-    let usage = null;
-    const suggestion = await rewriteWithProvider(settings, job.text, job.instruction, { signal: job.controller.signal, onUsage: value => { usage = value; } });
+    }
+    if (block?.until > Date.now()) { guarded = true; throw apiFailure("A API pediu uma pausa. Aguarde " + Math.ceil((block.until - Date.now()) / 1000) + " s antes de tentar novamente.", block.code, block.httpStatus, block.until - Date.now()); }
+    const suggestion = await rewriteWithProvider(settings, job.text, job.instruction, { signal: job.controller.signal, onRequest: () => { sent = true; }, onUsage: value => { usage = value; } });
     await assertCurrent(job, settings, site, preference?.siteRevision);
-    await diagnose(settings, startedAt, { code: "OK", httpStatus: 200, usage }).catch(() => {});
+    sent = false;
+    await record(settings, kind, usage, { code: "OK", httpStatus: 200 }, startedAt);
     if (job.test) {
       await markVerified(settings); await assertCurrent(job, settings, null);
       return { tested: true, durationMs: Date.now() - startedAt, usage, source: "api", apiRequest: true };
@@ -116,11 +151,10 @@ async function runGeneration(job, message, sender) {
     revisionCache.set(scope, fingerprint, suggestion, { tabId: site.tabId, origin: site.origin });
     return { suggestion, durationMs: Date.now() - startedAt, usage, source: "api", apiRequest: true };
   } catch (error) {
-    if (settings && !["CANCELLED", "SITE_BLOCKED"].includes(error.code) && !job.controller.signal.aborted) {
-      await diagnose(settings, startedAt, publicError(error)).catch(() => {});
+    if (settings && !guarded && !["CANCELLED", "SITE_BLOCKED"].includes(error.code) && !job.controller.signal.aborted) {
+      await record(settings, sent ? kind : null, usage, publicError(error), startedAt);
       if (["AUTH", "PERMISSION"].includes(error.code)) revisionCache.clear();
-      if (error.retryAfterMs > 0) blockedUntil.set(settings.revision, { until: Date.now() + error.retryAfterMs, code: error.code, status: error.httpStatus });
-    }
+    } else if (sent) await record(settings, kind, usage);
     if (job.controller.signal.aborted) throw apiFailure("Revisão cancelada.", "CANCELLED");
     throw error;
   }
@@ -139,6 +173,12 @@ async function handleMessage(message, sender) {
     const preference = await saveSitePreference(site.origin, message.enabled);
     cancelSiteJobs(site.origin);
     return { ...preference, tabId: site.tabId };
+  }
+  if (message.type === "GET_USAGE") { await writes; return chrome.storage.session.get("totals"); }
+  if (message.type === "SET_THEME") {
+    if (!["dark", "light"].includes(message.theme)) throw new Error("Tema inválido.");
+    await chrome.storage.local.set({ theme: message.theme });
+    return {};
   }
   if (message.type === "GET_SETTINGS") return getSettingsForPage();
   if (message.type === "SELECT_PROVIDER") {
@@ -171,7 +211,7 @@ async function handleMessage(message, sender) {
   }
   if (message.type === "GET_WIDGET_CONFIG") {
     const settings = await getSettings();
-    const prefs = await chrome.storage.local.get(["autoEnabled", "autoApplyEnabled", "widgetEnabled", "widgetInstruction", "widgetPosition"]);
+    const prefs = await chrome.storage.local.get(["autoEnabled", "autoApplyEnabled", "widgetEnabled", "widgetInstruction", "widgetPosition", "theme"]);
     const permitted = await chrome.permissions.contains({ origins: [getProvider(settings.provider).host] });
     return {
       ...(await getSitePreference((await currentSite(sender)).origin)),
@@ -179,6 +219,7 @@ async function handleMessage(message, sender) {
       provider: settings.provider, model: settings.model || "", revision: settings.revision || "",
       autoEnabled: prefs.autoEnabled !== false, autoApplyEnabled: prefs.autoApplyEnabled === true,
       widgetEnabled: prefs.widgetEnabled !== false, widgetInstruction: prefs.widgetInstruction || "professional",
+      theme: prefs.theme === "dark" ? "dark" : "light",
       widgetPosition: prefs.widgetPosition || null
     };
   }
@@ -209,6 +250,7 @@ async function notifyWidgets() {
 chrome.storage.onChanged.addListener((changes, area) => {
   const siteKeys = area === "local" ? Object.keys(changes).filter(key => key.startsWith(SITE_KEY_PREFIX)) : [];
   if (siteKeys.length) { for (const key of siteKeys) revisionCache.clearOrigin(key.slice(SITE_KEY_PREFIX.length)); for (const job of jobs.values()) if (siteKeys.includes(SITE_KEY_PREFIX + job.siteOrigin)) job.controller.abort(); notifyWidgets(); }
+  if (area === "local" && changes.theme) notifyWidgets();
   const prefs = ["provider", "providerProfiles", "autoEnabled", "autoApplyEnabled", "widgetEnabled", "widgetInstruction"];
   if ((area === "local" && prefs.some((key) => Object.hasOwn(changes, key))) || (area === "session" && changes.activeProviderProfile)) { revisionCache.clear(); notifyWidgets(); }
 });

@@ -1,6 +1,19 @@
 # Texto IA — GHS Studio
 
-Extensão **0.8.1** para revisar textos com OpenAI (GPT), Google Gemini e Anthropic Claude, usando a chave de API de cada pessoa.
+Extensão **2.0.0** para revisar textos com OpenAI (GPT), Google Gemini e Anthropic Claude, usando a chave de API de cada pessoa.
+
+## Atualização para a versão 2.0
+
+Se a extensão já está instalada, **não a remova**. Conclua as edições pendentes, extraia o ZIP e substitua os arquivos dentro da mesma pasta brave-text-assistant que contém o manifest.json. Evite criar uma segunda pasta dentro dela. No mesmo perfil, abra brave://extensions, clique em **Recarregar** na instalação existente e atualize as abas dos sites.
+
+A versão 2.0 mantém o esquema de armazenamento da 0.8.1. Permanecem os perfis lembrados, modelos salvos, escolhas por site, posição e preferências do assistente. A [memória de sessão do Chromium](https://developer.chrome.com/docs/extensions/reference/api/storage#property-session) é limpa na atualização. Chaves temporárias precisam ser informadas novamente. Contadores, sugestões e histórico de desfazer são temporários.
+
+### Novidades
+
+- Alterne entre os temas claro e escuro pelo ícone no topo. A escolha vale também para o botão flutuante.
+- Na revisão manual, clique nos trechos destacados para reverter ou aceitar mudanças. Comparar e editar usam o resultado local. Trocar o estilo pede uma nova revisão.
+- Confira o consumo informado por provedor na aba Consumo. A contagem inclui testes. Uma chamada sem dados completos fica sinalizada separadamente.
+- Após aplicar, use Desfazer junto ao botão minimizado por seis segundos ou abra o painel para restaurar a última alteração válida.
 
 ## Correção 0.8.1
 
@@ -18,15 +31,15 @@ A revisão orientada pela skill secure-code-guardian conferiu mensagens, chaves,
 
 - Recuperação da revisão automática após inserir emojis pelo teclado do sistema.
 
-- Escolha salva por site: o robô pergunta na primeira visita, e a checkbox Usar IA neste site permite mudar a decisão.
+- Escolha salva por site: o assistente pergunta na primeira visita, e a checkbox Usar IA neste site permite mudar a decisão.
 - Sites sem autorização não enviam revisões à API. Apagar ou enviar o texto recolhe a sugestão.
 
 - Texto inicial e descrições das opções mais diretos.
-- Abas Revisar texto e Configuração em uma janela de tamanho fixo, com cabeçalho e rodapé sempre visíveis e rolagem só no conteúdo.
-- Indicador Conectado verde após confirmação e Desconectado vermelho quando não confirmado ou com falha.
+- Abas Revisar texto, Configuração e Consumo em uma janela de tamanho fixo, com cabeçalho e rodapé sempre visíveis e rolagem só no conteúdo.
+- Indicador Conectado verde após confirmação e Desconectado vermelho quando não confirmado ou com falha de autenticação.
 - Diagnóstico verde para sucesso e vermelho para falha da configuração atual.
 - Controle compacto e centralizado com o símbolo de desligar e Encerrar Conexão logo abaixo.
-- Desfazer sugestão no robô e em Revisar texto restaura a última aplicação, incluindo correções automáticas.
+- Desfazer sugestão no assistente e em Revisar texto restaura a última aplicação, incluindo correções automáticas.
 - A revisão após 2,5 segundos, o cancelamento ao digitar e o salvamento opcional continuam disponíveis.
 
 ## Instalação e navegadores
@@ -41,7 +54,7 @@ brave-text-assistant.zip é uma cópia idêntica do pacote para manter o fluxo d
 
 Consulte o [guia de uso](brave-text-assistant/README.md), a [privacidade](brave-text-assistant/PRIVACY.md) e a [revisão de segurança](brave-text-assistant/SECURITY.md). Nenhuma credencial pessoal acompanha os pacotes ou o repositório.
 
-Lembrar chave neste dispositivo vem desligado. Sem marcar, os dados ficam na memória da sessão. Uma configuração lembrada recebe o estado Conectado somente após uma confirmação anterior válida; uma falha atual muda o indicador para Desconectado. O estado não é um monitoramento contínuo da API.
+Lembrar chave neste dispositivo vem desligado. Sem marcar, os dados ficam na memória da sessão. Uma configuração lembrada recebe o estado Conectado somente após uma confirmação anterior válida; limites de cota e respostas incompletas aparecem no diagnóstico sem invalidar uma conexão confirmada. O estado não é um monitoramento contínuo da API.
 
 ## Desenvolvimento
 

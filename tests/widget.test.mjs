@@ -15,7 +15,7 @@ class Element {
 }
 const flush = async () => { await new Promise(setImmediate); await new Promise(setImmediate); };
 async function harness({ pending = false, siteEnabled = true, siteDecided = true, sharedPreferences = null, failSiteSave = false, autoEditable = true } = {}) {
-  const controls = Object.fromEntries([".bubble", ".panel", ".status", ".suggestion-wrap", ".suggestion", ".generate", ".auto", ".auto-apply", ".instruction", ".header", ".minimize", ".hide-widget", ".discard", ".apply", ".undo-actions", ".undo", ".site-prompt", ".site-enabled", ".site-label", ".site-yes", ".site-no"].map((key) => [key, new Element()]));
+  const controls = Object.fromEntries([".quick-undo", ".compare", ".options", ".bubble", ".panel", ".status", ".suggestion-wrap", ".suggestion", ".generate", ".auto", ".auto-apply", ".instruction", ".header", ".minimize", ".hide-widget", ".discard", ".apply", ".undo-actions", ".undo", ".site-prompt", ".site-enabled", ".site-label", ".site-yes", ".site-no"].map((key) => [key, new Element()]));
   controls[".site-prompt"].getBoundingClientRect = () => ({ width: 258, height: 114 });
   controls[".panel"].hidden = true; controls[".instruction"].value = "professional";
   const host = new Element(); host.attachShadow = () => ({ querySelector: (selector) => controls[selector] });
@@ -327,4 +327,18 @@ test("Abrir teclado do sistema pausa o prazo e voltar retoma sem recarregar", as
 test("Composição artificial não bloqueia a próxima revisão legítima", async () => {
   const h = await harness(); h.composition("compositionstart", { isTrusted: false });
   h.input("Texto normal"); await h.advance(2500); assert.equal(h.requests.length, 1);
+});
+
+test("Atalho Desfazer fica disponível por seis segundos sem expandir o botão", async () => {
+  const h = await harness();
+  h.input("Meu texto"); await h.advance(2500); h.controls[".apply"].fire("click");
+  assert.equal(h.controls[".quick-undo"].hidden,false);
+  h.controls[".quick-undo"].fire("click");
+  assert.equal(h.field.value,"Meu texto");
+  assert.equal(h.controls[".quick-undo"].hidden,true);
+  h.input("Outro texto"); await h.advance(2500); h.controls[".apply"].fire("click");
+  await h.advance(6001);
+  assert.equal(h.controls[".quick-undo"].hidden,true);
+  assert.equal(h.controls[".undo-actions"].hidden,false);
+  assert.equal(h.expanded(),false);
 });

@@ -104,3 +104,50 @@ button:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px soli
 
 .site-preference { margin-bottom: 12px; }
 .site-preference small { overflow-wrap: anywhere; }
+
+:root{color-scheme:light;--paper:#fff;--ink:#11254b;--muted:#536687;--line:#dce5f3;--soft:#edf2fa;--link:#244bc4;--danger:#a12740;background:var(--paper);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+:root.dark{color-scheme:dark;--paper:#101b30;--ink:#eff5ff;--muted:#b2c2db;--line:#2d405e;--soft:#1a2d4c;--link:#9fc5ff;--danger:#ffaebe}
+main{padding:0}
+.panel-content{padding:16px 16px 18px 22px;scrollbar-color:var(--line) transparent}
+.brand-header{position:relative;background:#142454 url(assets/serra.svg) center/cover;display:block;height:125px;padding:19px 22px}
+.brand-logo{width:148px;height:44px;display:block}
+.state-pill{margin:9px 0 0 4px;border-radius:20px;font-size:11px;padding:3px 9px}
+#themeSwitch{position:absolute;top:11px;right:12px;width:32px;height:32px;background:#10204e99;color:white;border:1px solid #ffffff40;border-radius:50%;display:grid;place-items:center}
+#themeSwitch svg{width:17px;height:17px}
+#themeSwitch .sun,.dark #themeSwitch .moon{display:none}
+.dark #themeSwitch .sun{display:block}
+.tabs{display:flex;justify-content:space-between;background:var(--paper);padding:0 22px;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.tab,.tab.active{padding:14px 0;background:none;box-shadow:none;border-radius:0;border-bottom:2px solid transparent;color:var(--muted);font-size:13px}
+.tab.active{color:var(--link);border-color:#568afa}
+footer{background:var(--soft);margin:0;border:0;padding:11px 22px;font-size:11px;color:var(--muted)}
+.preferences,.manual-editor{background:none;border:0;margin:0;padding:0}
+.toggle-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.toggle-row+.toggle-row{border:0;border-bottom:1px solid var(--line)}
+.toggle-row input{appearance:none;border-radius:20px;background:#94a7c4;width:34px;height:20px;padding:3px}
+.toggle-row input:checked{background:#365df2}
+.toggle-row input:before{content:"";display:block;background:white;border-radius:50%;width:14px;height:14px}
+.toggle-row input:checked:before{transform:translateX(14px)}
+.manual-editor summary{margin:12px 0;padding:12px;border-radius:12px;background:var(--soft);font-weight:600;color:var(--link)}
+label,.toggle-row strong,.remember-row strong,summary,h2{color:var(--ink);font-size:13px}
+small,.small-note,p,.privacy-note,.compact-check,.notice span,details ol{color:var(--muted);font-size:11.5px}
+a,.text-button,.status,.wifi-icon{color:var(--link);font-size:12px}
+.status.error,.disconnect-button,.disconnect-button:hover{color:var(--danger)}
+select,textarea,input:not([type=checkbox]),.text-box,details,.notice,.gemini-options,.diagnostic{background-color:var(--soft);color:var(--ink);border-color:var(--line);border-radius:12px;font-size:13px}
+.diagnostic strong{color:var(--ink);font-size:12px}
+.primary,.secondary{font-size:13px;border:0;border-radius:13px;padding:12px}
+.primary:not(.save-button){background:#3157ee}
+.secondary,.secondary:hover{background:var(--soft);color:var(--ink)}
+button:hover{filter:brightness(.94)}
+.chips{background:var(--soft);border-radius:13px;padding:4px;gap:2px;margin:12px 0 16px}
+.chip{border:none;background:none;color:var(--muted);flex:1;padding:9px 3px;font-size:12px;font-weight:600;border-radius:10px}
+.chip.active,.chip:disabled{background:var(--paper);color:var(--link);opacity:1;box-shadow:0 2px 5px #284d8621}
+.result>:not(.manual-editor):not(#status),.result summary,.result .editor>:not(#suggestionWrap){display:none}
+.result .editor,.result .text-wrap{padding:0;margin:0}
+#fragments,#originalPreview,#suggestion{white-space:pre-wrap;overflow-wrap:anywhere;font:18px/1.7 "Segoe UI",sans-serif;min-height:125px;margin:0 0 14px}
+#fragments button{display:inline;text-align:left;padding:0;color:var(--link);background:none;border:0;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;text-decoration:underline;text-decoration-color:#7ca5fd;text-underline-offset:4px}
+#fragments button[aria-pressed=false]{color:var(--ink);background:var(--soft);text-decoration:none}
+#usageNumbers .section-heading{padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+#usageNumbers .section-heading:first-child{background:var(--soft);padding:15px;border:0;border-radius:14px;color:var(--link)}
+#usageNumbers .section-heading:first-child b{font-size:24px}
+@media(prefers-reduced-motion:no-preference){button,.toggle-row input:before{transition:transform .15s,background-color .15s,color .15s}}
+
